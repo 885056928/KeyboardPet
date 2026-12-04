@@ -3,28 +3,39 @@ using System.Text;
 
 namespace KeyboardPet;
 
-internal readonly record struct KeyStroke(bool IsRightPaw, string Label)
+internal readonly record struct KeyStroke(bool IsRightPaw, string Label, ushort PhysicalScanCode)
 {
+    public const ushort PauseScanCode = 0xE11D;
     private const ushort ExtendedKey = 0x0002;
     private const ushort PausePrefix = 0x0004;
     private const uint VirtualKeyToExtendedScanCode = 4;
 
     public static KeyStroke FromRaw(ushort makeCode, ushort flags, ushort virtualKey)
     {
-        int scanCode = makeCode & 0xFF;
-        bool extended = (flags & ExtendedKey) != 0;
-        bool pausePrefix = (flags & PausePrefix) != 0;
-
-        if (scanCode == 0)
-        {
-            // 某些多媒体键不提供扫描码，尝试从虚拟键补齐键名所需的信息。
-            uint mapped = MapVirtualKeyW(virtualKey, VirtualKeyToExtendedScanCode);
-            scanCode = (int)(mapped & 0xFF);
-            extended |= (mapped >> 8) == 0xE0;
-        }
-
+        ushort physicalScanCode = GetPhysicalScanCode(makeCode, flags, virtualKey);
+        int scanCode = physicalScanCode & 0xFF;
+        bool extended = (physicalScanCode >> 8) == 0xE0;
+        bool pausePrefix = (physicalScanCode >> 8) == 0xE1;
         bool left = !pausePrefix && (extended ? scanCode == 0x5B : IsLeftPosition(scanCode));
-        return new KeyStroke(!left, GetLabel(virtualKey, scanCode, extended, left));
+        return new KeyStroke(!left, GetLabel(virtualKey, scanCode, extended, left), physicalScanCode);
+    }
+
+    public static ushort GetPhysicalScanCode(ushort makeCode, ushort flags, ushort virtualKey)
+    {
+        // 这些特殊键的扫描码可能随驱动或修饰键变化，统一到同一个键帽。
+        if (virtualKey is 0x03 or 0x13)
+            return PauseScanCode;
+        if (virtualKey == 0x2C)
+            return 0xE037;
+        if (virtualKey == 0x90)
+            return 0x0045;
+
+        // 部分多媒体键没有 MakeCode，可从虚拟键补齐。
+        if (makeCode == 0)
+            return (ushort)MapVirtualKeyW(virtualKey, VirtualKeyToExtendedScanCode);
+
+        int prefix = (flags & ExtendedKey) != 0 ? 0xE000 : (flags & PausePrefix) != 0 ? 0xE100 : 0;
+        return (ushort)(prefix | (makeCode & 0x7F));
     }
 
     private static bool IsLeftPosition(int scanCode) => scanCode is

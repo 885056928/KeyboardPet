@@ -39,11 +39,14 @@
             </Canvas.RenderTransform>
             <local:CatFigure x:Name="RestingCat" />
 
-            <!-- 猫和小鼠标随视角翻转，键帽顺序和字样仍朝向用户。 -->
+            <!-- 抵消视角镜像，再把整块键盘转向猫咪，空格键靠近猫爪。 -->
             <local:KeyboardPreview x:Name="KeyboardArtwork" Canvas.Left="22" Canvas.Top="154" Width="178" Height="62"
                                    RenderTransformOrigin="0.5,0.5">
                 <local:KeyboardPreview.RenderTransform>
-                    <ScaleTransform ScaleX="{Binding ScaleX, ElementName=PetArtworkMirror}" />
+                    <TransformGroup>
+                        <ScaleTransform ScaleX="{Binding ScaleX, ElementName=PetArtworkMirror}" />
+                        <RotateTransform Angle="180" />
+                    </TransformGroup>
                 </local:KeyboardPreview.RenderTransform>
             </local:KeyboardPreview>
 

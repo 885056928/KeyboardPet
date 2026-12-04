@@ -20,6 +20,7 @@ internal sealed class RawInputSource : IDisposable
 {
     public RawInputSource(HwndSource source, Func<bool> isPaused, Func<bool> hideKeyDetails,
         Func<bool> isRecordingHotkey, Func<ushort, bool> tryRecordHotkey, Action<KeyStroke?> keyPressed,
+        Action<nint, ushort, bool> keyStateChanged, Action<nint> keyboardRemoved,
         Action<MouseButtonFlags, short> mouseActivity)
     {
         _source = source;
@@ -28,6 +29,8 @@ internal sealed class RawInputSource : IDisposable
         _isRecordingHotkey = isRecordingHotkey;
         _tryRecordHotkey = tryRecordHotkey;
         _keyPressed = keyPressed;
+        _keyStateChanged = keyStateChanged;
+        _keyboardRemoved = keyboardRemoved;
         _mouseActivity = mouseActivity;
 
         source.AddHook(WindowProc);
@@ -43,8 +46,11 @@ internal sealed class RawInputSource : IDisposable
     }
 
     private const int WmInput = 0x00FF;
+    private const int WmInputDeviceChange = 0x00FE;
+    private const int DeviceRemoval = 2;
     private const uint RidInput = 0x10000003;
     private const uint InputSink = 0x00000100;
+    private const uint DeviceNotify = 0x00002000;
     private const uint Remove = 0x00000001;
     private const uint MouseType = 0;
     private const uint KeyboardType = 1;
@@ -62,6 +68,8 @@ internal sealed class RawInputSource : IDisposable
     private readonly Func<bool> _isRecordingHotkey;
     private readonly Func<ushort, bool> _tryRecordHotkey;
     private readonly Action<KeyStroke?> _keyPressed;
+    private readonly Action<nint, ushort, bool> _keyStateChanged;
+    private readonly Action<nint> _keyboardRemoved;
     private readonly Action<MouseButtonFlags, short> _mouseActivity;
     private bool _disposed;
 
@@ -93,6 +101,9 @@ internal sealed class RawInputSource : IDisposable
 
     private nint WindowProc(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {
+        if (message == WmInputDeviceChange && wParam == DeviceRemoval)
+            _keyboardRemoved(lParam);
+
         if (message != WmInput)
             return 0;
 
@@ -108,7 +119,7 @@ internal sealed class RawInputSource : IDisposable
 
         if (packet.Header.Type == KeyboardType && read >= HeaderSize + KeyboardSize)
         {
-            ReportKeyboard(packet.Body.Keyboard);
+            ReportKeyboard(packet.Body.Keyboard, packet.Header.Device);
         }
         else if (!isPaused && packet.Header.Type == MouseType && read >= HeaderSize + MouseSize)
         {
@@ -120,16 +131,33 @@ internal sealed class RawInputSource : IDisposable
         return 0;
     }
 
-    private void ReportKeyboard(RawKeyboard key)
+    private void ReportKeyboard(RawKeyboard key, nint device)
     {
-        if ((key.Flags & KeyBreak) != 0 || key.MakeCode == InvalidKeyCode || key.VirtualKey >= InvalidKeyCode)
+        if (key.MakeCode == InvalidKeyCode || key.VirtualKey >= InvalidKeyCode)
             return;
 
-        if (_tryRecordHotkey(key.VirtualKey) || _isPaused())
+        bool pressed = (key.Flags & KeyBreak) == 0;
+        if ((pressed && _tryRecordHotkey(key.VirtualKey)) || _isPaused())
             return;
 
-        // 隐私模式只向界面发送一次匿名敲击信号，省略键名和物理键位解析。
-        _keyPressed(_hideKeyDetails() ? null : KeyStroke.FromRaw(key.MakeCode, key.Flags, key.VirtualKey));
+        // 隐私模式只发送匿名敲击，按下和松开的物理键位都不交给键盘画面。
+        if (_hideKeyDetails())
+        {
+            if (pressed)
+                _keyPressed(null);
+            return;
+        }
+
+        if (pressed)
+        {
+            KeyStroke stroke = KeyStroke.FromRaw(key.MakeCode, key.Flags, key.VirtualKey);
+            _keyStateChanged(device, stroke.PhysicalScanCode, true);
+            _keyPressed(stroke);
+        }
+        else
+        {
+            _keyStateChanged(device, KeyStroke.GetPhysicalScanCode(key.MakeCode, key.Flags, key.VirtualKey), false);
+        }
     }
 
     private static void RegisterDevices(nint window, uint flags)
@@ -141,7 +169,8 @@ internal sealed class RawInputSource : IDisposable
         RawInputDevice[] devices =
         [
             new() { UsagePage = genericDesktopPage, Usage = mouseUsage, Flags = flags, Window = window },
-            new() { UsagePage = genericDesktopPage, Usage = keyboardUsage, Flags = flags, Window = window }
+            new() { UsagePage = genericDesktopPage, Usage = keyboardUsage,
+                Flags = flags == InputSink ? InputSink | DeviceNotify : flags, Window = window }
         ];
 
         if (!RegisterRawInputDevices(devices, (uint)devices.Length, (uint)Marshal.SizeOf<RawInputDevice>()))

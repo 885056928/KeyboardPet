@@ -131,7 +131,8 @@ public partial class MainWindow : Window
             _previousCursor = position;
 
         _input = new RawInputSource(source, () => IsInputSyncPaused, () => IsPrivacyModeEnabled,
-            () => _hotkeyDialog?.IsRecording == true, TryRecordUnavailableHotkey, OnKeyPressed, OnMouseActivity);
+            () => _hotkeyDialog?.IsRecording == true, TryRecordUnavailableHotkey, OnKeyPressed,
+            KeyboardArtwork.SetKeyPressed, KeyboardArtwork.ReleaseDevice, OnMouseActivity);
         _pauseHotkey = RegisterSavedHotkey(source, FirstPauseHotkeyId, PauseHotkey);
         // 旧版本可能已经把暂停设成隐私模式的默认组合，升级时保留暂停快捷键的优先权。
         if (!PauseHotkey.Enabled || PrivacyHotkey.Gesture != PauseHotkey.Gesture)
@@ -152,6 +153,7 @@ public partial class MainWindow : Window
         _pauseHotkey?.Dispose();
         _privacyHotkey?.Dispose();
         StopMouseAnimation();
+        KeyboardArtwork.ClearPressedKeys();
         HandoverStage.Stop();
         _trayMenu?.Dispose();
         _input?.Dispose();
@@ -382,6 +384,7 @@ public partial class MainWindow : Window
 
     private void ResetKeyboardFeedback()
     {
+        KeyboardArtwork.ClearPressedKeys();
         LeftPaw.BeginAnimation(TranslateTransform.YProperty, null);
         RightPaw.BeginAnimation(TranslateTransform.YProperty, null);
 

@@ -1,0 +1,6 @@
+/bin/
+/obj/
+/.vs/
+/KeyboardPet.exe
+/KeyboardPet.*.tmp
+*.csproj.user

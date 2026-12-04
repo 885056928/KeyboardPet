@@ -1,0 +1,113 @@
+<Window x:Class="KeyboardPet.HotkeyDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="快捷键设置" Width="390" SizeToContent="Height" ResizeMode="NoResize"
+        Icon="/KeyboardPet;component/Assets/KeyboardPet.ico"
+        ShowInTaskbar="False" WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="18">
+        <StackPanel.Resources>
+            <Style TargetType="CheckBox">
+                <Setter Property="Margin" Value="0,0,14,0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style TargetType="ComboBox">
+                <Setter Property="DisplayMemberPath" Value="Label" />
+                <Setter Property="SelectedValuePath" Value="Key" />
+            </Style>
+            <Style x:Key="GesturePreview" TargetType="TextBlock">
+                <Setter Property="Margin" Value="0,7,0,0" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style x:Key="GestureConflict" TargetType="TextBlock">
+                <Setter Property="Margin" Value="0,4,0,0" />
+                <Setter Property="Foreground" Value="#A21A24" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />
+            </Style>
+            <Style x:Key="HotkeySuggestions" TargetType="ItemsControl">
+                <Setter Property="Margin" Value="0,6,0,0" />
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Setter Property="ItemsPanel">
+                    <Setter.Value>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="ItemTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <Button Content="{Binding}" Margin="0,0,6,4" Padding="7,3" />
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <Trigger Property="HasItems" Value="True">
+                        <Setter Property="Visibility" Value="Visible" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+        </StackPanel.Resources>
+        <TextBlock Text="启用的组合至少选择 Ctrl 或 Alt，可再加 Shift。" Margin="0,0,0,10" />
+        <GroupBox x:Name="PauseRow" Header="暂停键鼠同步" Margin="0,0,0,10"
+                  ToggleButton.Checked="HotkeyInputChanged" ToggleButton.Unchecked="HotkeyInputChanged"
+                  Selector.SelectionChanged="HotkeyInputChanged">
+            <StackPanel Margin="10,7">
+                <DockPanel Margin="0,0,0,8">
+                    <Button x:Name="PauseRecordButton" Content="录制快捷键" DockPanel.Dock="Right" Padding="8,3"
+                            Click="StartRecording" LostKeyboardFocus="StopRecordingOnFocusLost"
+                            AutomationProperties.Name="录制暂停键鼠同步的快捷键" />
+                    <CheckBox x:Name="PauseEnabledInput" Content="启用全局快捷键"
+                              AutomationProperties.Name="启用暂停键鼠同步的全局快捷键" />
+                </DockPanel>
+                <DockPanel IsEnabled="{Binding ElementName=PauseEnabledInput, Path=IsChecked}">
+                    <CheckBox x:Name="PauseControlInput" Content="Ctrl" />
+                    <CheckBox x:Name="PauseAltInput" Content="Alt" />
+                    <CheckBox x:Name="PauseShiftInput" Content="Shift" />
+                    <ComboBox x:Name="PauseTriggerInput" AutomationProperties.Name="暂停键鼠同步的主键" />
+                </DockPanel>
+                <TextBlock x:Name="PauseGesturePreview" Style="{StaticResource GesturePreview}" />
+                <TextBlock x:Name="PauseConflict" Style="{StaticResource GestureConflict}" />
+                <ItemsControl x:Name="PauseSuggestions" Style="{StaticResource HotkeySuggestions}"
+                              Button.Click="UseSuggestedHotkey" AutomationProperties.Name="暂停键鼠同步的可用替代组合" />
+            </StackPanel>
+        </GroupBox>
+        <GroupBox x:Name="PrivacyRow" Header="隐私模式"
+                  ToggleButton.Checked="HotkeyInputChanged" ToggleButton.Unchecked="HotkeyInputChanged"
+                  Selector.SelectionChanged="HotkeyInputChanged">
+            <StackPanel Margin="10,7">
+                <DockPanel Margin="0,0,0,8">
+                    <Button x:Name="PrivacyRecordButton" Content="录制快捷键" DockPanel.Dock="Right" Padding="8,3"
+                            Click="StartRecording" LostKeyboardFocus="StopRecordingOnFocusLost"
+                            AutomationProperties.Name="录制隐私模式的快捷键" />
+                    <CheckBox x:Name="PrivacyEnabledInput" Content="启用全局快捷键"
+                              AutomationProperties.Name="启用隐私模式的全局快捷键" />
+                </DockPanel>
+                <DockPanel IsEnabled="{Binding ElementName=PrivacyEnabledInput, Path=IsChecked}">
+                    <CheckBox x:Name="PrivacyControlInput" Content="Ctrl" />
+                    <CheckBox x:Name="PrivacyAltInput" Content="Alt" />
+                    <CheckBox x:Name="PrivacyShiftInput" Content="Shift" />
+                    <ComboBox x:Name="PrivacyTriggerInput" AutomationProperties.Name="隐私模式的主键" />
+                </DockPanel>
+                <TextBlock x:Name="PrivacyGesturePreview" Style="{StaticResource GesturePreview}" />
+                <TextBlock x:Name="PrivacyConflict" Style="{StaticResource GestureConflict}" />
+                <ItemsControl x:Name="PrivacySuggestions" Style="{StaticResource HotkeySuggestions}"
+                              Button.Click="UseSuggestedHotkey" AutomationProperties.Name="隐私模式的可用替代组合" />
+            </StackPanel>
+        </GroupBox>
+        <TextBlock x:Name="RecordingStatus" TextWrapping="Wrap" Margin="0,7,0,0"
+                   Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="HotkeyError" Foreground="#A21A24" TextWrapping="Wrap"
+                   Margin="0,7,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
+        <DockPanel Margin="0,14,0,0">
+            <Button x:Name="RestoreDefaultsButton" Content="恢复默认"
+                    MinWidth="82" Padding="8,3" Click="RestoreDefaults" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="取消" IsCancel="True" MinWidth="62" Padding="8,3" Margin="0,0,8,0" />
+                <Button x:Name="ConfirmButton" Content="确定" IsDefault="True"
+                        MinWidth="62" Padding="8,3" Click="ConfirmHotkey" />
+            </StackPanel>
+        </DockPanel>
+    </StackPanel>
+</Window>

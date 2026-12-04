@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationIcon>Assets\KeyboardPet.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\KeyboardPet.ico" />
+  </ItemGroup>
+  <Target Name="UpdateRootStandaloneExecutable" AfterTargets="Publish"
+          Condition="'$(OS)' == 'Windows_NT' and '$(RuntimeIdentifier)' == 'win-x64'
+                     and '$(SelfContained)' == 'true' and '$(PublishSingleFile)' == 'true'
+                     and '$(IncludeNativeLibrariesForSelfExtract)' == 'true'">
+    <Error Condition="'$(PublishedSingleFilePath)' == ''" Text="未找到独立 EXE 的发布路径。" />
+    <PropertyGroup>
+      <_PublishedStandaloneExe>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(PublishedSingleFilePath)'))</_PublishedStandaloneExe>
+      <_RootStandaloneExe>$(MSBuildProjectDirectory)\KeyboardPet.exe</_RootStandaloneExe>
+      <_RootStandaloneExeStage Condition="'$(_PublishedStandaloneExe)' != '$(_RootStandaloneExe)'">$(MSBuildProjectDirectory)\KeyboardPet.$([System.Guid]::NewGuid()).tmp</_RootStandaloneExeStage>
+    </PropertyGroup>
+
+    <!-- 先完成同目录复制，再替换旧版。复制失败或旧版被占用时保留原文件。 -->
+    <Copy Condition="'$(_RootStandaloneExeStage)' != ''"
+          SourceFiles="$(_PublishedStandaloneExe)" DestinationFiles="$(_RootStandaloneExeStage)" />
+    <Move Condition="'$(_RootStandaloneExeStage)' != ''"
+          SourceFiles="$(_RootStandaloneExeStage)" DestinationFiles="$(_RootStandaloneExe)" />
+    <Message Text="已更新项目根目录的 KeyboardPet.exe。" Importance="high" />
+    <OnError ExecuteTargets="_CleanRootStandaloneExecutableStage" />
+  </Target>
+
+  <Target Name="_CleanRootStandaloneExecutableStage" Condition="'$(_RootStandaloneExeStage)' != ''">
+    <Delete Files="$(_RootStandaloneExeStage)" />
+  </Target>
+</Project>

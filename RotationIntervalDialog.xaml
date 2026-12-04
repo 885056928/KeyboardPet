@@ -1,0 +1,17 @@
+<Window x:Class="KeyboardPet.RotationIntervalDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="轮换间隔" Width="300" SizeToContent="Height" ResizeMode="NoResize"
+        Icon="/KeyboardPet;component/Assets/KeyboardPet.ico"
+        ShowInTaskbar="False" WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="18">
+        <Label Target="{Binding ElementName=MinutesInput}" Content="分钟数（1–1440）" Padding="0,0,0,5" />
+        <TextBox x:Name="MinutesInput" MaxLength="4" Padding="5" />
+        <TextBlock x:Name="IntervalError" Text="请输入 1 到 1440 之间的整数。"
+                   Foreground="#A21A24" Margin="0,7,0,0" Visibility="Collapsed" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="取消" IsCancel="True" MinWidth="62" Padding="8,3" Margin="0,0,8,0" />
+            <Button Content="确定" IsDefault="True" MinWidth="62" Padding="8,3" Click="ConfirmInterval" />
+        </StackPanel>
+    </StackPanel>
+</Window>

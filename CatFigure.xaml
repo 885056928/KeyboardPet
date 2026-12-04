@@ -9,11 +9,14 @@
             <TranslateTransform x:Name="FigureOffset" />
         </TransformGroup>
     </UserControl.RenderTransform>
-    <Canvas>
-        <Path Data="M 164,147 C 199,156 212,111 193,100"
-              Stroke="#493343" StrokeThickness="19" StrokeEndLineCap="Round" />
-        <Path Data="M 164,145 C 199,154 210,111 193,100"
-              Stroke="{DynamicResource CatBodyBrush}" StrokeThickness="13" StrokeEndLineCap="Round" />
+    <Canvas x:Name="FigureArtwork">
+        <Canvas>
+            <Canvas.RenderTransform><RotateTransform x:Name="TailWag" CenterX="164" CenterY="146" /></Canvas.RenderTransform>
+            <Path Data="M 164,147 C 199,156 212,111 193,100"
+                  Stroke="#493343" StrokeThickness="19" StrokeEndLineCap="Round" />
+            <Path Data="M 164,145 C 199,154 210,111 193,100"
+                  Stroke="{DynamicResource CatBodyBrush}" StrokeThickness="13" StrokeEndLineCap="Round" />
+        </Canvas>
         <Ellipse Canvas.Left="57" Canvas.Top="93" Width="118" Height="78"
                  Fill="{DynamicResource CatBodyBrush}" Stroke="#493343" StrokeThickness="3" />
         <Path Data="M 65,69 L 64,25 Q 65,18 72,22 L 97,40 Q 111,37 125,40 L 153,22 Q 160,18 161,26 L 159,67 C 179,111 145,127 111,126 C 77,126 48,108 65,69 Z"
@@ -25,7 +28,12 @@
         <Ellipse Canvas.Left="76" Canvas.Top="91" Width="13" Height="6" Fill="#E68C8B" />
         <Ellipse Canvas.Left="133" Canvas.Top="91" Width="13" Height="6" Fill="#E68C8B" />
         <Canvas>
-            <Canvas.RenderTransform><TranslateTransform x:Name="EyeOffset" /></Canvas.RenderTransform>
+            <Canvas.RenderTransform>
+                <TransformGroup>
+                    <ScaleTransform x:Name="EyeBlink" CenterY="81.5" />
+                    <TranslateTransform x:Name="EyeOffset" />
+                </TransformGroup>
+            </Canvas.RenderTransform>
             <Ellipse Canvas.Left="83" Canvas.Top="75" Width="9" Height="13" Fill="{DynamicResource CatEyesBrush}" />
             <Ellipse Canvas.Left="129" Canvas.Top="75" Width="9" Height="13" Fill="{DynamicResource CatEyesBrush}" />
         </Canvas>

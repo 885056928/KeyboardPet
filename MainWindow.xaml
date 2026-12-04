@@ -6,7 +6,7 @@
         Icon="/KeyboardPet;component/Assets/KeyboardPet.ico"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
         Background="Transparent" Topmost="True" ShowActivated="False" ShowInTaskbar="False"
-        UseLayoutRounding="True">
+        UseLayoutRounding="True" MouseMove="TrackPetDrag" MouseLeftButtonUp="ReleasePetDrag" LostMouseCapture="LosePetDrag">
     <Window.Resources>
         <SolidColorBrush x:Key="CatBodyBrush" Color="#D98964" />
         <SolidColorBrush x:Key="CatHeadBrush" Color="#F5B98D" />
@@ -50,7 +50,8 @@
                 </local:KeyboardPreview.RenderTransform>
             </local:KeyboardPreview>
 
-            <Canvas x:Name="RestingPaws" Width="222" Height="174">
+            <Canvas x:Name="RestingPaws" Width="222" Height="174"
+                    RenderTransform="{Binding RenderTransform, ElementName=RestingCat}">
                 <Ellipse Canvas.Left="64" Canvas.Top="134" Width="34" Height="24"
                          Fill="{DynamicResource CatLightFurBrush}" Stroke="#493343" StrokeThickness="2.5">
                     <Ellipse.RenderTransform>

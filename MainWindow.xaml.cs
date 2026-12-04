@@ -47,6 +47,8 @@ public partial class MainWindow : Window
             _settings = _settings with { KeyboardLayout = KeyboardLayoutMap.Default };
 
         KeyboardArtwork.Layout = _settings.KeyboardLayout;
+        _hoverTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = HoverDelay };
+        _hoverTimer.Tick += OnPetHoverDelayElapsed;
         _rotationTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher);
         _rotationTimer.Tick += RotateCat;
         ApplyCatPalette(palette);
@@ -144,6 +146,9 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        FinishPetDrag(savePosition: false);
+        ResetPetHover();
+        _hoverTimer.Tick -= OnPetHoverDelayElapsed;
         _rotationTimer.Stop();
         _rotationTimer.Tick -= RotateCat;
         _pendingDisplayRefresh?.Abort();
@@ -176,6 +181,10 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (enabled)
+            FinishPetDrag(savePosition: true);
+        ResetPetHover();
+        ObservePetHoverAtCursor();
         SaveSettings();
     }
 
@@ -190,6 +199,8 @@ public partial class MainWindow : Window
     {
         _settings = _settings with { RealityMirror = !IsRealityMirrorEnabled };
         ApplyRealityMirror();
+        ResetPetHover();
+        ObservePetHoverAtCursor();
         SaveSettings();
     }
 
@@ -209,11 +220,13 @@ public partial class MainWindow : Window
         if (IsInputSyncPaused)
         {
             ResetMouseFeedback();
+            ResetPetHover();
         }
         else if (RawInputSource.TryGetCursorPosition(out Point current))
         {
             // 从当前光标位置重新计算位移，避免小鼠标补走暂停期间的移动。
             _previousCursor = current;
+            ObservePetHover(current);
         }
 
         _trayMenu?.RefreshInputSyncOptions();
@@ -494,8 +507,9 @@ public partial class MainWindow : Window
         _settings = _settings with { CatColor = palette.Id };
         palette.Apply(Resources);
 
-        if (animate && IsVisible && IsHandoverAnimationEnabled && previous.Id != palette.Id)
+        if (animate && IsVisible && IsHandoverAnimationEnabled && previous.Id != palette.Id && _petDrag?.HasMoved != true)
         {
+            ResetPetHover();
             RestingCat.Visibility = Visibility.Hidden;
             RestingPaws.Visibility = Visibility.Hidden;
             HandoverStage.Play(previous, palette, ShowRestingCat);
@@ -508,6 +522,7 @@ public partial class MainWindow : Window
     {
         RestingCat.Visibility = Visibility.Visible;
         RestingPaws.Visibility = Visibility.Visible;
+        ObservePetHoverAtCursor();
     }
 
     private void ApplyRealityMirror()
@@ -565,6 +580,8 @@ public partial class MainWindow : Window
             if (_displayLayout?.HasSameGeometry(layout) == true)
                 return;
 
+            FinishPetDrag(savePosition: false);
+            ResetPetHover();
             System.Drawing.Rectangle bounds = DesktopWindowPlacement.ReadBounds(window);
             _settings.Positions.TryGetValue(layout.Key, out DisplayPosition? position);
             bool migrating = false;
@@ -583,6 +600,7 @@ public partial class MainWindow : Window
             }
 
             _displayLayout = layout;
+            ObservePetHoverAtCursor();
             if (migrating && position is not null)
             {
                 _settings.Positions[layout.Key] = position;
@@ -776,7 +794,11 @@ public partial class MainWindow : Window
 
         Point? previous = _previousCursor;
         _previousCursor = current;
-        if (previous is not Point last || current == last)
+        if (previous == current)
+            return;
+
+        ObservePetHover(current);
+        if (previous is not Point last)
             return;
 
         // 屏幕坐标以像素计，转换为窗口坐标后再用于 WPF 动画。
@@ -829,16 +851,5 @@ public partial class MainWindow : Window
         CompositionTarget.Rendering -= RenderMouse;
         _lastFrame = null;
         _isRendering = false;
-    }
-
-    private void DragPet(object sender, MouseButtonEventArgs e)
-    {
-        DisplayLayout? layout = _displayLayout;
-        double previousLeft = Left;
-        double previousTop = Top;
-        DragMove();
-
-        if (ReferenceEquals(layout, _displayLayout) && (Left != previousLeft || Top != previousTop))
-            SavePosition(new WindowInteropHelper(this).Handle);
     }
 }

@@ -36,6 +36,8 @@ internal sealed record DesktopSettings
 
     public bool InputSyncPaused { get; init; }
 
+    public KeyboardLayoutKind KeyboardLayout { get; init; } = KeyboardLayoutMap.Default;
+
     public HotkeyGesture PauseSyncHotkey { get; init; } = DefaultPauseSyncHotkey;
 
     public bool PauseSyncHotkeyEnabled { get; init; } = true;

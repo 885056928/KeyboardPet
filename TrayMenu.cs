@@ -72,7 +72,7 @@ internal sealed class TrayMenu : IDisposable
         exit.Click += (_, _) => window.Close();
 
         _menu = new ContextMenuStrip();
-        _menu.Items.AddRange([clickThrough, topmost, realityMirror, _privacyMode, _inputSyncPaused, editHotkeys,
+        _menu.Items.AddRange([clickThrough, topmost, realityMirror, CreateKeyboardLayoutMenu(), _privacyMode, _inputSyncPaused, editHotkeys,
             CreateStreamBackgroundMenu(), new ToolStripSeparator(),
             catColors, _autoRotation, _rotationInterval, _handoverAnimation, new ToolStripSeparator(), exit]);
         _menu.Opening += (_, _) =>
@@ -147,6 +147,38 @@ internal sealed class TrayMenu : IDisposable
         _handoverAnimation.Checked = _window.IsHandoverAnimationEnabled;
         _rotationInterval.Text = $"轮换间隔（{minutes} 分钟）";
         _customInterval.Checked = !_intervals.ContainsKey(minutes);
+    }
+
+    private ToolStripMenuItem CreateKeyboardLayoutMenu()
+    {
+        var menu = new ToolStripMenuItem("键盘布局");
+        (KeyboardLayoutKind Layout, ToolStripMenuItem Item)[] options =
+        [
+            (KeyboardLayoutKind.Tenkeyless87, new ToolStripMenuItem("87 键（无数字区）")),
+            (KeyboardLayoutKind.Compact98, new ToolStripMenuItem("98 键（紧凑）")),
+            (KeyboardLayoutKind.Full104, new ToolStripMenuItem("104 键（全尺寸）")),
+            (KeyboardLayoutKind.Full108, new ToolStripMenuItem("108 键（含多媒体键）"))
+        ];
+
+        foreach (var (layout, item) in options)
+        {
+            item.Click += (_, _) =>
+            {
+                _window.SetKeyboardLayout(layout);
+                RefreshChecks();
+            };
+            menu.DropDownItems.Add(item);
+        }
+
+        menu.DropDownOpening += (_, _) => RefreshChecks();
+        RefreshChecks();
+        return menu;
+
+        void RefreshChecks()
+        {
+            foreach (var (layout, item) in options)
+                item.Checked = layout == _window.CurrentKeyboardLayout;
+        }
     }
 
     private ToolStripMenuItem CreateStreamBackgroundMenu()

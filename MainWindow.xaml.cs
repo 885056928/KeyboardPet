@@ -43,7 +43,10 @@ public partial class MainWindow : Window
             _settings = _settings with { PauseSyncHotkey = DesktopSettings.DefaultPauseSyncHotkey };
         if (!_settings.PrivacyHotkey.IsValid())
             _settings = _settings with { PrivacyHotkey = DesktopSettings.DefaultPrivacyHotkey };
+        if (!Enum.IsDefined(_settings.KeyboardLayout))
+            _settings = _settings with { KeyboardLayout = KeyboardLayoutMap.Default };
 
+        KeyboardArtwork.Layout = _settings.KeyboardLayout;
         _rotationTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher);
         _rotationTimer.Tick += RotateCat;
         ApplyCatPalette(palette);
@@ -93,6 +96,8 @@ public partial class MainWindow : Window
     internal bool IsPrivacyModeEnabled => _settings.PrivacyMode;
 
     internal bool IsInputSyncPaused => _settings.InputSyncPaused;
+
+    internal KeyboardLayoutKind CurrentKeyboardLayout => _settings.KeyboardLayout;
 
     internal HotkeyBinding PauseHotkey => new(_settings.PauseSyncHotkey, _settings.PauseSyncHotkeyEnabled);
 
@@ -386,6 +391,16 @@ public partial class MainWindow : Window
             : Visibility.Visible;
         ClearKeyBubble(LeftKeyBubble, visibility);
         ClearKeyBubble(RightKeyBubble, visibility);
+    }
+
+    internal void SetKeyboardLayout(KeyboardLayoutKind layout)
+    {
+        if (layout == CurrentKeyboardLayout)
+            return;
+
+        _settings = _settings with { KeyboardLayout = layout };
+        KeyboardArtwork.Layout = layout;
+        SaveSettings();
     }
 
     internal void SetStreamBackground(StreamBackgroundMode mode)

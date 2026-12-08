@@ -5,9 +5,14 @@ namespace KeyboardPet;
 
 public partial class RotationIntervalDialog : Window
 {
-    public RotationIntervalDialog(int minutes)
+    public RotationIntervalDialog(int minutes) : this(minutes, "轮换间隔")
+    {
+    }
+
+    internal RotationIntervalDialog(int minutes, string title)
     {
         InitializeComponent();
+        Title = title;
         Minutes = minutes;
         MinutesInput.Text = minutes.ToString(CultureInfo.CurrentCulture);
     }
@@ -23,7 +28,7 @@ public partial class RotationIntervalDialog : Window
 
     private void ConfirmInterval(object sender, RoutedEventArgs e)
     {
-        if (!int.TryParse(MinutesInput.Text, out int minutes) || !DesktopSettings.IsValidRotationInterval(minutes))
+        if (!int.TryParse(MinutesInput.Text, out int minutes) || !DesktopSettings.IsValidInterval(minutes))
         {
             IntervalError.Visibility = Visibility.Visible;
             MinutesInput.Focus();

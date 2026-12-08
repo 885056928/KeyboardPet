@@ -68,13 +68,30 @@ internal sealed class TrayMenu : IDisposable
         _rotationInterval.DropDownItems.AddRange([new ToolStripSeparator(), _customInterval]);
         RefreshCatOptions();
 
+        _autoSleep = new ToolStripMenuItem("自动睡觉");
+        _autoSleep.Click += (_, _) => window.ToggleAutoSleep();
+
+        _sleepInterval = new ToolStripMenuItem();
+        foreach (int minutes in SleepPresets)
+        {
+            var item = new ToolStripMenuItem($"{minutes} 分钟");
+            item.Click += (_, _) => window.SetSleepInterval(minutes);
+            _sleepIntervals.Add(minutes, item);
+            _sleepInterval.DropDownItems.Add(item);
+        }
+        _customSleepInterval = new ToolStripMenuItem("自定义…");
+        _customSleepInterval.Click += (_, _) => window.EditSleepInterval();
+        _sleepInterval.DropDownItems.AddRange([new ToolStripSeparator(), _customSleepInterval]);
+        RefreshSleepOptions();
+
         var exit = new ToolStripMenuItem("退出桌宠");
         exit.Click += (_, _) => window.Close();
 
         _menu = new ContextMenuStrip();
         _menu.Items.AddRange([clickThrough, topmost, realityMirror, CreateKeyboardLayoutMenu(), _privacyMode, _inputSyncPaused, editHotkeys,
             CreateStreamBackgroundMenu(), new ToolStripSeparator(),
-            catColors, _autoRotation, _rotationInterval, _handoverAnimation, new ToolStripSeparator(), exit]);
+            catColors, _autoRotation, _rotationInterval, _handoverAnimation,
+            new ToolStripSeparator(), _autoSleep, _sleepInterval, new ToolStripSeparator(), exit]);
         _menu.Opening += (_, _) =>
         {
             clickThrough.Checked = window.IsClickThroughEnabled;
@@ -83,6 +100,7 @@ internal sealed class TrayMenu : IDisposable
             RefreshPrivacyOptions();
             RefreshInputSyncOptions();
             RefreshCatOptions();
+            RefreshSleepOptions();
         };
 
         // 托盘独立于桌宠窗口，整窗穿透时仍能通过托盘恢复交互。
@@ -99,14 +117,19 @@ internal sealed class TrayMenu : IDisposable
     }
 
     private static readonly int[] RotationPresets = [1, 5, 15, 30, 60, 120];
+    private static readonly int[] SleepPresets = [1, 3, 5, 10, 15, 30];
 
     private readonly MainWindow _window;
     private readonly Dictionary<string, ToolStripMenuItem> _catColors = new();
     private readonly Dictionary<int, ToolStripMenuItem> _intervals = new();
+    private readonly Dictionary<int, ToolStripMenuItem> _sleepIntervals = new();
     private readonly ToolStripMenuItem _autoRotation;
     private readonly ToolStripMenuItem _handoverAnimation;
     private readonly ToolStripMenuItem _rotationInterval;
     private readonly ToolStripMenuItem _customInterval;
+    private readonly ToolStripMenuItem _autoSleep;
+    private readonly ToolStripMenuItem _sleepInterval;
+    private readonly ToolStripMenuItem _customSleepInterval;
     private readonly ToolStripMenuItem _privacyMode;
     private readonly ToolStripMenuItem _inputSyncPaused;
     private readonly ContextMenuStrip _menu;
@@ -147,6 +170,17 @@ internal sealed class TrayMenu : IDisposable
         _handoverAnimation.Checked = _window.IsHandoverAnimationEnabled;
         _rotationInterval.Text = $"轮换间隔（{minutes} 分钟）";
         _customInterval.Checked = !_intervals.ContainsKey(minutes);
+    }
+
+    public void RefreshSleepOptions()
+    {
+        int minutes = _window.SleepMinutes;
+        foreach (var (preset, item) in _sleepIntervals)
+            item.Checked = preset == minutes;
+
+        _autoSleep.Checked = _window.IsAutoSleepEnabled;
+        _sleepInterval.Text = $"睡觉等待时间（{minutes} 分钟）";
+        _customSleepInterval.Checked = !_sleepIntervals.ContainsKey(minutes);
     }
 
     private ToolStripMenuItem CreateKeyboardLayoutMenu()

@@ -27,7 +27,7 @@
         <Ellipse Canvas.Left="78" Canvas.Top="88" Width="64" Height="32" Fill="{DynamicResource CatLightFurBrush}" />
         <Ellipse Canvas.Left="76" Canvas.Top="91" Width="13" Height="6" Fill="#E68C8B" />
         <Ellipse Canvas.Left="133" Canvas.Top="91" Width="13" Height="6" Fill="#E68C8B" />
-        <Canvas>
+        <Canvas x:Name="OpenEyes">
             <Canvas.RenderTransform>
                 <TransformGroup>
                     <ScaleTransform x:Name="EyeBlink" CenterY="81.5" />
@@ -37,6 +37,9 @@
             <Ellipse Canvas.Left="83" Canvas.Top="75" Width="9" Height="13" Fill="{DynamicResource CatEyesBrush}" />
             <Ellipse Canvas.Left="129" Canvas.Top="75" Width="9" Height="13" Fill="{DynamicResource CatEyesBrush}" />
         </Canvas>
+        <Path x:Name="SleepingEyes" Visibility="Collapsed"
+              Data="M 80,81 Q 87,88 94,81 M 126,81 Q 133,88 140,81"
+              Stroke="#493343" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
         <Path Data="M 106,92 Q 111,89 116,92 L 111,97 Z" Fill="#493343" />
         <Path Data="M 111,97 Q 105,106 100,100 M 111,97 Q 117,106 122,100"
               Stroke="#493343" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />

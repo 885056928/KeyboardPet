@@ -40,7 +40,7 @@ public partial class MainWindow
     }
 
     private bool CanHoverOverCat(Point cursor) =>
-        IsClickThroughEnabled && !IsInputSyncPaused && RestingCat.IsVisible
+        IsClickThroughEnabled && !IsInputSyncPaused && _petRestState == PetRestState.Awake && RestingCat.IsVisible
         && RestingCat.HitArtwork(RestingCat.PointFromScreen(cursor));
 
     private void OnPetHoverDelayElapsed(object? sender, EventArgs e)
@@ -78,7 +78,7 @@ public partial class MainWindow
         _hoverTimer.Stop();
         _pointerOverCat = false;
         _hoverPlayed = false;
-        if (_petDrag?.HasMoved != true)
+        if (_petDrag?.HasMoved != true && _petRestState == PetRestState.Awake)
             RestingCat.ResetInteraction();
     }
 
@@ -157,6 +157,8 @@ public partial class MainWindow
         if (!drag.HasMoved)
         {
             drag.HasMoved = true;
+            if (_petRestState != PetRestState.Awake)
+                RestartAutoSleep();
             HandoverStage.Stop();
             ShowRestingCat();
             RestingCat.SetDragPose(true);
@@ -187,6 +189,7 @@ public partial class MainWindow
 
         // 释放捕获会触发 LostMouseCapture，先清状态避免重复收尾或保存。
         _petDrag = null;
+        _lastPetInput = Stopwatch.GetTimestamp();
         if (IsMouseCaptured)
             ReleaseMouseCapture();
 

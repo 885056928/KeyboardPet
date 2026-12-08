@@ -37,8 +37,10 @@ public partial class MainWindow : Window
         _readDisplayLayout = readDisplayLayout;
         _settings = settingsStore.Load();
         CatPalette palette = CatPalette.Find(_settings.CatColor);
-        if (!DesktopSettings.IsValidRotationInterval(_settings.RotationMinutes))
+        if (!DesktopSettings.IsValidInterval(_settings.RotationMinutes))
             _settings = _settings with { RotationMinutes = DesktopSettings.DefaultRotationMinutes };
+        if (!DesktopSettings.IsValidInterval(_settings.SleepMinutes))
+            _settings = _settings with { SleepMinutes = DesktopSettings.DefaultSleepMinutes };
         if (!_settings.PauseSyncHotkey.IsValid())
             _settings = _settings with { PauseSyncHotkey = DesktopSettings.DefaultPauseSyncHotkey };
         if (!_settings.PrivacyHotkey.IsValid())
@@ -49,6 +51,8 @@ public partial class MainWindow : Window
         KeyboardArtwork.Layout = _settings.KeyboardLayout;
         _hoverTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = HoverDelay };
         _hoverTimer.Tick += OnPetHoverDelayElapsed;
+        _sleepTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromSeconds(1) };
+        _sleepTimer.Tick += CheckPetIdle;
         _rotationTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher);
         _rotationTimer.Tick += RotateCat;
         ApplyCatPalette(palette);
@@ -134,7 +138,7 @@ public partial class MainWindow : Window
 
         _input = new RawInputSource(source, () => IsInputSyncPaused, () => IsPrivacyModeEnabled,
             () => _hotkeyDialog?.IsRecording == true, TryRecordUnavailableHotkey, OnKeyPressed,
-            KeyboardArtwork.SetKeyPressed, KeyboardArtwork.ReleaseDevice, OnMouseActivity);
+            KeyboardArtwork.SetKeyPressed, KeyboardArtwork.ReleaseDevice, OnMouseActivity, AllowAwakePetFeedback);
         _pauseHotkey = RegisterSavedHotkey(source, FirstPauseHotkeyId, PauseHotkey);
         // 旧版本可能已经把暂停设成隐私模式的默认组合，升级时保留暂停快捷键的优先权。
         if (!PauseHotkey.Enabled || PrivacyHotkey.Gesture != PauseHotkey.Gesture)
@@ -142,6 +146,7 @@ public partial class MainWindow : Window
 
         _trayMenu = new TrayMenu(this);
         RestartRotation();
+        RestartAutoSleep();
     }
 
     protected override void OnClosed(EventArgs e)
@@ -149,6 +154,9 @@ public partial class MainWindow : Window
         FinishPetDrag(savePosition: false);
         ResetPetHover();
         _hoverTimer.Tick -= OnPetHoverDelayElapsed;
+        _sleepTimer.Stop();
+        _sleepTimer.Tick -= CheckPetIdle;
+        ClearPetRestPose();
         _rotationTimer.Stop();
         _rotationTimer.Tick -= RotateCat;
         _pendingDisplayRefresh?.Abort();
@@ -215,6 +223,7 @@ public partial class MainWindow : Window
     internal void ToggleInputSyncPause()
     {
         _settings = _settings with { InputSyncPaused = !IsInputSyncPaused };
+        RestartAutoSleep();
         ResetKeyboardFeedback();
 
         if (IsInputSyncPaused)
@@ -463,7 +472,7 @@ public partial class MainWindow : Window
 
     internal void SetRotationInterval(int minutes)
     {
-        if (!DesktopSettings.IsValidRotationInterval(minutes))
+        if (!DesktopSettings.IsValidInterval(minutes))
             return;
 
         _settings = _settings with { RotationMinutes = minutes };
@@ -472,7 +481,9 @@ public partial class MainWindow : Window
         SaveSettings();
     }
 
-    internal void EditRotationInterval()
+    internal void EditRotationInterval() => EditCatInterval("轮换间隔", RotationMinutes, SetRotationInterval);
+
+    private void EditCatInterval(string title, int minutes, Action<int> applyMinutes)
     {
         // 等托盘子菜单收起后再打开输入窗口，避免托盘菜单继续占用键盘焦点。
         Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
@@ -480,9 +491,9 @@ public partial class MainWindow : Window
             if (_windowSource is not { IsDisposed: false } || OwnedWindows.OfType<RotationIntervalDialog>().Any())
                 return;
 
-            var dialog = new RotationIntervalDialog(RotationMinutes) { Owner = this };
+            var dialog = new RotationIntervalDialog(minutes, title) { Owner = this };
             if (dialog.ShowDialog() == true)
-                SetRotationInterval(dialog.Minutes);
+                applyMinutes(dialog.Minutes);
         });
     }
 
@@ -507,7 +518,9 @@ public partial class MainWindow : Window
         _settings = _settings with { CatColor = palette.Id };
         palette.Apply(Resources);
 
-        if (animate && IsVisible && IsHandoverAnimationEnabled && previous.Id != palette.Id && _petDrag?.HasMoved != true)
+        // 睡觉和伸懒腰时直接更新猫咪配色，避免交接舞台把当前动作换掉。
+        if (animate && IsVisible && IsHandoverAnimationEnabled && previous.Id != palette.Id
+            && _petDrag?.HasMoved != true && _petRestState == PetRestState.Awake)
         {
             ResetPetHover();
             RestingCat.Visibility = Visibility.Hidden;

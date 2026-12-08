@@ -14,6 +14,14 @@ internal enum CatHoverAction
 
 public partial class CatFigure
 {
+    private const double SleepHeight = 0.56;
+    private const double SleepWidth = 1.12;
+    private const double SleepTilt = -6;
+    private const double SleepOffset = 8;
+    private const double SleepTail = 24;
+    private const int SleepTransition = 420;
+    private const int WakeDuration = 850;
+
     internal bool HitArtwork(Point point) => VisualTreeHelper.HitTest(FigureArtwork, point) is not null;
 
     internal void PlayHoverAction(CatHoverAction action)
@@ -57,25 +65,67 @@ public partial class CatFigure
         TailWag.BeginAnimation(RotateTransform.AngleProperty, null);
     }
 
+    internal void SetSleepPose()
+    {
+        OpenEyes.Visibility = Visibility.Collapsed;
+        SleepingEyes.Visibility = Visibility.Visible;
+
+        TransitionPose(FigureScale, ScaleTransform.ScaleYProperty, SleepHeight, SleepTransition, holdEnd: true);
+        TransitionPose(FigureScale, ScaleTransform.ScaleXProperty, SleepWidth, SleepTransition, holdEnd: true);
+        TransitionPose(FigureTilt, RotateTransform.AngleProperty, SleepTilt, SleepTransition, holdEnd: true);
+        TransitionPose(FigureOffset, TranslateTransform.YProperty, SleepOffset, SleepTransition, holdEnd: true);
+        TransitionPose(TailWag, RotateTransform.AngleProperty, SleepTail, SleepTransition, holdEnd: true);
+    }
+
+    internal void PlayWakeStretch(TranslateTransform leftPaw, TranslateTransform rightPaw, Action completed)
+    {
+        OpenEyes.Visibility = Visibility.Visible;
+        SleepingEyes.Visibility = Visibility.Collapsed;
+
+        PlayMotion(EyeBlink, ScaleTransform.ScaleYProperty, (0, 0.12), (250, 0.36), (470, 1));
+        PlayMotion(FigureScale, ScaleTransform.ScaleYProperty, (0, FigureScale.ScaleY), (450, 1.10), (WakeDuration, 1));
+        PlayMotion(FigureScale, ScaleTransform.ScaleXProperty, (0, FigureScale.ScaleX), (450, 0.93), (WakeDuration, 1));
+        PlayMotion(FigureTilt, RotateTransform.AngleProperty, (0, FigureTilt.Angle), (450, 4), (WakeDuration, 0));
+        PlayMotion(TailWag, RotateTransform.AngleProperty, (0, TailWag.Angle), (450, -22), (WakeDuration, 0));
+        PlayMotion(leftPaw, TranslateTransform.YProperty, (0, 0), (380, 12), (600, 12), (WakeDuration, 0));
+        PlayMotion(rightPaw, TranslateTransform.YProperty, (0, 0), (420, 12), (620, 12), (WakeDuration, 0));
+
+        // 等实际动画完成再恢复反馈，避免计时器与绘制帧不同步。
+        var end = CreateMotion((0, FigureOffset.Y), (410, -1), (WakeDuration, 0));
+        end.Completed += (_, _) => completed();
+        FigureOffset.BeginAnimation(TranslateTransform.YProperty, end);
+    }
+
+    internal void ClearSleepPose()
+    {
+        SleepingEyes.Visibility = Visibility.Collapsed;
+        OpenEyes.Visibility = Visibility.Visible;
+        ResetInteraction();
+    }
+
     private static void PlayMotion(Animatable element, DependencyProperty property,
-        params (int Milliseconds, double Value)[] poses)
+        params (int Milliseconds, double Value)[] poses) => element.BeginAnimation(property, CreateMotion(poses));
+
+    private static DoubleAnimationUsingKeyFrames CreateMotion(params (int Milliseconds, double Value)[] poses)
     {
         var animation = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
         var easing = new QuadraticEase { EasingMode = EasingMode.EaseInOut };
         foreach (var (milliseconds, value) in poses)
             animation.KeyFrames.Add(new EasingDoubleKeyFrame(value, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(milliseconds)), easing));
 
-        element.BeginAnimation(property, animation);
+        return animation;
     }
 
-    private static void TransitionPose(Animatable element, DependencyProperty property, double value, bool lifted)
+    private static void TransitionPose(Animatable element, DependencyProperty property, double value, bool lifted) =>
+        TransitionPose(element, property, value, lifted ? 135 : 185, holdEnd: lifted);
+
+    private static void TransitionPose(Animatable element, DependencyProperty property, double value, int milliseconds, bool holdEnd)
     {
-        // 以当前动画值起步，松手后回到正常姿态，避免拖动动画中途切换时跳动。
-        var animation = new DoubleAnimation((double)element.GetValue(property), value,
-            TimeSpan.FromMilliseconds(lifted ? 135 : 185))
+        // 以当前动画值起步，避免拖动或坐下动画中途切换时跳动。
+        var animation = new DoubleAnimation((double)element.GetValue(property), value, TimeSpan.FromMilliseconds(milliseconds))
         {
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
-            FillBehavior = lifted ? FillBehavior.HoldEnd : FillBehavior.Stop
+            FillBehavior = holdEnd ? FillBehavior.HoldEnd : FillBehavior.Stop
         };
         element.BeginAnimation(property, animation);
     }

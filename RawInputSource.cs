@@ -21,7 +21,7 @@ internal sealed class RawInputSource : IDisposable
     public RawInputSource(HwndSource source, Func<bool> isPaused, Func<bool> hideKeyDetails,
         Func<bool> isRecordingHotkey, Func<ushort, bool> tryRecordHotkey, Action<KeyStroke?> keyPressed,
         Action<nint, ushort, bool> keyStateChanged, Action<nint> keyboardRemoved,
-        Action<MouseButtonFlags, short> mouseActivity)
+        Action<MouseButtonFlags, short> mouseActivity, Func<bool> allowPetFeedback)
     {
         _source = source;
         _isPaused = isPaused;
@@ -32,6 +32,7 @@ internal sealed class RawInputSource : IDisposable
         _keyStateChanged = keyStateChanged;
         _keyboardRemoved = keyboardRemoved;
         _mouseActivity = mouseActivity;
+        _allowPetFeedback = allowPetFeedback;
 
         source.AddHook(WindowProc);
         try
@@ -56,6 +57,7 @@ internal sealed class RawInputSource : IDisposable
     private const uint KeyboardType = 1;
     private const ushort KeyBreak = 0x0001;
     private const ushort InvalidKeyCode = 0x00FF;
+    private const ushort MouseMoveAbsolute = 0x0001;
 
     private static readonly uint PacketSize = (uint)Marshal.SizeOf<RawInputPacket>();
     private static readonly uint HeaderSize = (uint)Marshal.SizeOf<RawInputHeader>();
@@ -71,6 +73,7 @@ internal sealed class RawInputSource : IDisposable
     private readonly Action<nint, ushort, bool> _keyStateChanged;
     private readonly Action<nint> _keyboardRemoved;
     private readonly Action<MouseButtonFlags, short> _mouseActivity;
+    private readonly Func<bool> _allowPetFeedback;
     private bool _disposed;
 
     public static bool TryGetCursorPosition(out Point point)
@@ -123,8 +126,7 @@ internal sealed class RawInputSource : IDisposable
         }
         else if (!isPaused && packet.Header.Type == MouseType && read >= HeaderSize + MouseSize)
         {
-            RawMouse mouse = packet.Body.Mouse;
-            _mouseActivity(mouse.ButtonFlags, mouse.ButtonData);
+            ReportMouse(packet.Body.Mouse);
         }
 
         // 交回默认窗口过程，Windows 仍需完成前台 Raw Input 消息的清理。
@@ -137,7 +139,8 @@ internal sealed class RawInputSource : IDisposable
             return;
 
         bool pressed = (key.Flags & KeyBreak) == 0;
-        if ((pressed && _tryRecordHotkey(key.VirtualKey)) || _isPaused())
+        bool recorded = pressed && _tryRecordHotkey(key.VirtualKey);
+        if (_isPaused() || !_allowPetFeedback() || recorded)
             return;
 
         // 隐私模式只发送匿名敲击，按下和松开的物理键位都不交给键盘画面。
@@ -158,6 +161,17 @@ internal sealed class RawInputSource : IDisposable
         {
             _keyStateChanged(device, KeyStroke.GetPhysicalScanCode(key.MakeCode, key.Flags, key.VirtualKey), false);
         }
+    }
+
+    private void ReportMouse(RawMouse mouse)
+    {
+        // 部分设备会发出没有任何位移或按键变化的报告，忽略这类报告才能正确判断闲置。
+        if (mouse.ButtonFlags == 0 && (mouse.Flags & MouseMoveAbsolute) == 0
+            && mouse.LastX == 0 && mouse.LastY == 0)
+            return;
+
+        if (_allowPetFeedback())
+            _mouseActivity(mouse.ButtonFlags, mouse.ButtonData);
     }
 
     private static void RegisterDevices(nint window, uint flags)
@@ -226,12 +240,21 @@ internal sealed class RawInputSource : IDisposable
     [StructLayout(LayoutKind.Explicit, Size = 24)]
     private struct RawMouse
     {
+        [FieldOffset(0)]
+        public ushort Flags;
+
         [FieldOffset(4)]
         public MouseButtonFlags ButtonFlags;
 
         // 同一个字段在滚轮事件中表示有符号增量，正负值区分滚动方向。
         [FieldOffset(6)]
         public short ButtonData;
+
+        [FieldOffset(12)]
+        public int LastX;
+
+        [FieldOffset(16)]
+        public int LastY;
     }
 
     [StructLayout(LayoutKind.Sequential)]

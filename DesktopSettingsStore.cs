@@ -8,8 +8,9 @@ namespace KeyboardPet;
 internal sealed record DesktopSettings
 {
     public const int DefaultRotationMinutes = 30;
-    public const int MinimumRotationMinutes = 1;
-    public const int MaximumRotationMinutes = 1440;
+    public const int DefaultSleepMinutes = 5;
+    public const int MinimumIntervalMinutes = 1;
+    public const int MaximumIntervalMinutes = 1440;
 
     public static readonly HotkeyGesture DefaultPauseSyncHotkey = new(HotkeyModifiers.Control | HotkeyModifiers.Alt, Key.F9);
     public static readonly HotkeyGesture DefaultPrivacyHotkey = new(HotkeyModifiers.Control | HotkeyModifiers.Alt, Key.F10);
@@ -54,8 +55,12 @@ internal sealed record DesktopSettings
 
     public int RotationMinutes { get; init; } = DefaultRotationMinutes;
 
-    public static bool IsValidRotationInterval(int minutes) =>
-        minutes is >= MinimumRotationMinutes and <= MaximumRotationMinutes;
+    public bool AutoSleep { get; init; } = true;
+
+    public int SleepMinutes { get; init; } = DefaultSleepMinutes;
+
+    public static bool IsValidInterval(int minutes) =>
+        minutes is >= MinimumIntervalMinutes and <= MaximumIntervalMinutes;
 }
 
 internal sealed class DesktopSettingsStore
